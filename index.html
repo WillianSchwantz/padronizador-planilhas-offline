@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Padronizador Offline de Planilhas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra-topo">
+    <div class="pagina topo-flex">
+      <div class="titulo-grupo">
+        <h1>Padronizador de planilhas para importação</h1>
+        <span class="divisor" aria-hidden="true">|</span>
+        <span class="subtitulo">Conversão local de layouts variados de clientes para CSV padrão</span>
+      </div>
+      <span class="selo-offline" title="Nenhum arquivo é enviado pela rede; todo o processamento ocorre localmente no navegador.">
+        EXECUÇÃO 100% OFFLINE
+      </span>
+    </div>
+  </header>
+
+  <main class="pagina GradePagina">
+    <!-- Etapa 1: Entrada por arquivo ou colagem do Excel -->
+    <section class="painel" aria-labelledby="sec-entrada">
+      <div class="painel-cabecalho">
+        <div>
+          <h2 id="sec-entrada">1. Carregar dados recebidos</h2>
+          <p class="apoio">Selecione um arquivo CSV/TXT ou cole o intervalo copiado diretamente do Excel (Ctrl+C / Ctrl+V).</p>
+        </div>
+        <div class="exemplos-grupo">
+          <span class="rotulo-curto">Exemplos fictícios:</span>
+          <button type="button" class="btn btn-atalho" data-exemplo="clienteA">Layout A (CSV ; datas BR)</button>
+          <button type="button" class="btn btn-atalho" data-exemplo="clienteB">Layout B (colunas invertidas)</button>
+          <button type="button" class="btn btn-atalho" data-exemplo="comErros">Layout com pendências</button>
+        </div>
+      </div>
+
+      <div class="entrada-grade">
+        <div class="caixa-arquivo">
+          <label for="input-arquivo" class="rotulo">Arquivo local (.csv, .txt, .tsv)</label>
+          <input id="input-arquivo" type="file" accept=".csv,.txt,.tsv">
+
+          <div class="opcoes-leitura">
+            <div>
+              <label for="select-encoding" class="rotulo">Codificação do arquivo</label>
+              <select id="select-encoding">
+                <option value="UTF-8">UTF-8 (padrão)</option>
+                <option value="windows-1252">Windows-1252 (ANSI)</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-delimitador" class="rotulo">Separador</label>
+              <select id="select-delimitador">
+                <option value="">Automático</option>
+                <option value=";">Ponto e vírgula (;)</option>
+                <option value=",">Vírgula (,)</option>
+                <option value="&#9;">Tabulação (Excel)</option>
+              </select>
+            </div>
+          </div>
+          <p id="status-arquivo" class="nota-status">Nenhum arquivo selecionado.</p>
+        </div>
+
+        <div class="caixa-colagem">
+          <label for="area-texto" class="rotulo">Ou cole aqui as linhas copiadas da planilha</label>
+          <textarea
+            id="area-texto"
+            rows="5"
+            placeholder="Cód. Produto;Descrição;Lote;Qtde;Validade&#10;CX-104;Luva de procedimento M;LT882;25;30/11/2027"
+          ></textarea>
+          <div class="acoes-colagem">
+            <button id="btn-processar-texto" type="button" class="btn btn-primario">Ler dados informados</button>
+            <button id="btn-limpar" type="button" class="btn btn-neutro">Limpar tudo</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Etapa 2: Mapeamento de colunas -->
+    <section id="painel-mapeamento" class="painel" aria-labelledby="sec-mapa" hidden>
+      <div class="painel-cabecalho">
+        <div>
+          <h2 id="sec-mapa">2. Conferir associação de colunas</h2>
+          <p class="apoio">As colunas foram associadas automaticamente pelo cabeçalho. Ajuste abaixo caso o cliente tenha usado outro nome.</p>
+        </div>
+      </div>
+
+      <div id="grade-mapeamento" class="grade-mapa"></div>
+      <p id="erro-mapeamento" class="alerta-erro" role="alert" hidden></p>
+    </section>
+
+    <!-- Etapa 3: Prévia validada e exportação -->
+    <section id="painel-resultado" class="painel" aria-labelledby="sec-previa" hidden>
+      <div class="painel-cabecalho barra-exportacao">
+        <div>
+          <h2 id="sec-previa">3. Revisão antes de gerar a planilha</h2>
+          <p class="apoio">Saída padrão: <code class="mono">SEQ;CODIGO;DESCRICAO;LOTE;QUANTIDADE;DATA_REFERENCIA</code> (UTF-8 com BOM para abrir acentos corretamente no Excel).</p>
+        </div>
+
+        <div class="resumo-acoes">
+          <dl class="contadores">
+            <div class="celula-cont">
+              <dt>Lidas</dt>
+              <dd id="cont-total">0</dd>
+            </div>
+            <div class="celula-cont cont-ok">
+              <dt>● Válidas</dt>
+              <dd id="cont-validas">0</dd>
+            </div>
+            <div class="celula-cont cont-erro">
+              <dt>▲ Com erro</dt>
+              <dd id="cont-erros">0</dd>
+            </div>
+          </dl>
+
+          <div class="controles-saida">
+            <label class="check-filtro">
+              <input id="chk-apenas-erros" type="checkbox">
+              Mostrar apenas linhas com erro
+            </label>
+            <button id="btn-exportar" type="button" class="btn btn-primario">
+              Baixar CSV padronizado
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="moldura-tabela">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th scope="col" class="num">Linha orig.</th>
+              <th scope="col">Código</th>
+              <th scope="col">Descrição</th>
+              <th scope="col">Lote</th>
+              <th scope="col" class="num">Quantidade</th>
+              <th scope="col">Data (ISO)</th>
+              <th scope="col">Situação</th>
+              <th scope="col">Observação</th>
+            </tr>
+          </thead>
+          <tbody id="corpo-previa"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="src/conversor.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

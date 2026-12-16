@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Testes Locais — Padronizador de Planilhas</title>
+  <style>
+    body { font-family: Consolas, monospace; padding: 20px; background: #f5f5f3; color: #1d221f; }
+    .ok { color: #1b5e20; }
+    .falha { color: #8a1f1f; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Verificação offline do módulo conversor.js</h1>
+  <ul id="resultados"></ul>
+  <p id="resumo"></p>
+
+  <script src="../src/conversor.js"></script>
+  <script>
+    (function () {
+      var ul = document.getElementById("resultados");
+      var resumo = document.getElementById("resumo");
+      var aprovados = 0;
+      var falhas = 0;
+
+      function registrar(nome, fn) {
+        var li = document.createElement("li");
+        try {
+          fn();
+          aprovados++;
+          li.className = "ok";
+          li.textContent = "[PASSOU] " + nome;
+        } catch (err) {
+          falhas++;
+          li.className = "falha";
+          li.textContent = "[FALHOU] " + nome + " -> " + err.message;
+        }
+        ul.appendChild(li);
+      }
+
+      function afirmar(condicao, msg) {
+        if (!condicao) throw new Error(msg || "Asserção falsa");
+      }
+
+      registrar("Detecta delimitadores ; , e TAB", function () {
+        afirmar(ConversorPlanilha.detectarDelimitador("A;B;C\n1;2;3") === ";");
+        afirmar(ConversorPlanilha.detectarDelimitador("A,B,C\n1,2,3") === ",");
+        afirmar(ConversorPlanilha.detectarDelimitador("A\tB\tC\n1\t2\t3") === "\t");
+      });
+
+      registrar("Mapeia cabeçalhos variados e formata datas BR para ISO", function () {
+        var g = ConversorPlanilha.parsearGradeTabular("Cód;Material;Qtde;Validade\ncx 01;Caixa;10;05/09/2027");
+        var m = ConversorPlanilha.sugerirMapeamento(g.cabecalhos);
+        var r = ConversorPlanilha.processarLinhas(g.linhas, m);
+        afirmar(r.validos === 1 && r.comErro === 0, "Esperava 1 linha válida");
+        afirmar(r.registros[0].codigo === "CX-01", "Código normalizado incorreto");
+        afirmar(r.registros[0].data_ref === "2027-09-05", "Data ISO incorreta");
+      });
+
+      registrar("Bloqueia data inexistente (31/02) e exporta apenas válidas com BOM", function () {
+        var g = ConversorPlanilha.parsearGradeTabular("SKU;Nome;Qtd;Data\nOK-1;Item A;3;10/04/2027\nER-2;Item B;0;31/02/2027");
+        var m = ConversorPlanilha.sugerirMapeamento(g.cabecalhos);
+        var r = ConversorPlanilha.processarLinhas(g.linhas, m);
+        afirmar(r.validos === 1 && r.comErro === 1, "Contagem inválida");
+        var csv = ConversorPlanilha.gerarCsvImportacao(r.registros, true);
+        afirmar(csv.charCodeAt(0) === 0xFEFF, "BOM UTF-8 ausente");
+        afirmar(csv.indexOf("ER-2") === -1, "Linha inválida não deveria ser exportada");
+      });
+
+      resumo.textContent = aprovados + " aprovados, " + falhas + " falhas.";
+      resumo.className = falhas === 0 ? "ok" : "falha";
+    })();
+  </script>
+</body>
+</html>
